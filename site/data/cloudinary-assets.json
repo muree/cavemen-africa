@@ -1,6 +1,6 @@
 {
     "cloud": "kqhxqms3",
-    "uploadedAt": "2026-10-14T10:54:06+00:00",
+    "uploadedAt": "2026-12-18T18:50:53+00:00",
     "assets": {
         "assets/Logo-no-bg.PNG": {
             "publicId": "cavemen-africa/assets/logo-no-bg",
@@ -101,6 +101,26 @@
             "publicId": "cavemen-africa/assets/asali-unimaid",
             "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1791975251/cavemen-africa/assets/asali-unimaid.jpg",
             "bytes": 236855
+        },
+        "assets/asali-poetry-banner.jpg": {
+            "publicId": "cavemen-africa/assets/asali-poetry-banner",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1797118831/cavemen-africa/assets/asali-poetry-banner.jpg",
+            "bytes": 53305
+        },
+        "assets/asali-2-coffee-company.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-coffee-company",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1797552393/cavemen-africa/assets/asali-2-coffee-company.jpg",
+            "bytes": 294839
+        },
+        "assets/asali-2-flier.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-flier",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1797619586/cavemen-africa/assets/asali-2-flier.jpg",
+            "bytes": 109170
+        },
+        "assets/asali-2-open-mic.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-open-mic",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1797619853/cavemen-africa/assets/asali-2-open-mic.jpg",
+            "bytes": 179458
         }
     }
 }

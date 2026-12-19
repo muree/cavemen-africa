@@ -40,6 +40,7 @@ class AsaliEmailPhp
         $tierAccent = (string) $tier['emailAccent'];
         $tierBadgeInk = (string) $tier['emailBadgeInk'];
         $tierBadge = self::escapeHtml(strtoupper((string) $tier['badge']));
+        $ticketLabel = self::escapeHtml((string) (($tier['label'] ?? '') !== '' ? $tier['label'] : $attendanceType));
         $tierMark = self::escapeHtml((string) $tier['mark']);
         $tierSummary = self::escapeHtml((string) $tier['summary']);
 
@@ -174,7 +175,7 @@ class AsaliEmailPhp
                       </tr>
                       <tr>
                         <td style=\"padding:8px 0;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#c9b8a4;font-family:{$sans};\">Ticket</td>
-                        <td style=\"padding:8px 0;font-size:15px;color:{$tierAccent};text-align:right;font-family:{$sans};font-weight:700;\">{$tierMark} {$safeType}</td>
+                        <td style=\"padding:8px 0;font-size:15px;color:{$tierAccent};text-align:right;font-family:{$sans};font-weight:700;\">{$tierMark} {$ticketLabel}</td>
                       </tr>
                       <tr>
                         <td style=\"padding:8px 0;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#c9b8a4;font-family:{$sans};\">Amount paid</td>
@@ -199,7 +200,7 @@ class AsaliEmailPhp
                 <tr>
                   <td align=\"center\" style=\"padding:0;\">
                     <p style=\"margin:0 0 4px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#1e3d2f;font-family:{$sans};font-weight:800;\">Scan at the gate</p>
-                    <p style=\"margin:0 0 10px;font-size:13px;letter-spacing:0.1em;text-transform:uppercase;color:{$tierHeader};font-family:{$sans};font-weight:800;\">{$tierMark} {$safeType}</p>
+                    <p style=\"margin:0 0 10px;font-size:13px;letter-spacing:0.1em;text-transform:uppercase;color:{$tierHeader};font-family:{$sans};font-weight:800;\">{$tierMark} {$ticketLabel}</p>
                     " . ($hasQr
             ? "<img src=\"cid:{$qrCid}\" alt=\"Gate pass QR code\" width=\"280\" height=\"280\" style=\"display:block;width:280px;height:280px;border:0;background:#f6f1e8;\">"
             : "<p style=\"margin:0;font-size:18px;font-weight:700;letter-spacing:0.04em;color:#1e3d2f;font-family:ui-monospace,Menlo,Consolas,monospace;\">{$txRef}</p>") . "
@@ -250,7 +251,7 @@ class AsaliEmailPhp
             (string) $tier['summary'] !== '' ? (string) $tier['summary'] : null,
             '',
             "Amount paid: {$amountLabel}",
-            "Ticket: {$attendanceType}",
+            'Ticket: ' . (string) (($tier['label'] ?? '') !== '' ? $tier['label'] : $attendanceType),
             "Payment reference: {$txRef}",
             "Door code: {$ticketCode}",
         ];

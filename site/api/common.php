@@ -1,5 +1,7 @@
 <?php
 
+ini_set('display_errors', '0');
+
 /**
  * Shared PHP API (cPanel): MySQL (when MYSQL_* is set) or SQLite, Flutterwave, ticket email.
  * Endpoints: health, products, asali-registrations, asali-campus-registrations, dahk-registrations, webhooks/flutterwave
@@ -153,6 +155,39 @@ function cavemen_event_name()
     return cavemen_env('ASALI_EVENT_NAME', 'Asali Poetry Sessions Season II 1.0');
 }
 
+function cavemen_asali_two_attendance_type()
+{
+    return 'Asali 2.0';
+}
+
+function cavemen_asali_two_event_name()
+{
+    return 'Asali 2.0: Love, Coffee and Poetry';
+}
+
+function cavemen_asali_two_when()
+{
+    return 'Wednesday, 30 December 2026 · 3:00 PM';
+}
+
+function cavemen_asali_two_venue()
+{
+    return "Nala's Rooftop by Zazu, 17 Audu Bako Way, JHD Plaza, Kano";
+}
+
+/**
+ * @param array<string,mixed> $registration
+ */
+function cavemen_is_asali_two($txRef, array $registration = [])
+{
+    if (strpos((string) $txRef, 'ASALI2-') === 0) {
+        return true;
+    }
+
+    return isset($registration['attendanceType'])
+        && $registration['attendanceType'] === cavemen_asali_two_attendance_type();
+}
+
 function cavemen_tatsuniya_event_name()
 {
     return cavemen_env('TATSUNIYA_EVENT_NAME', 'Tatsuniya Creative Workshop');
@@ -263,12 +298,27 @@ function cavemen_pdo()
         $dbname = cavemen_env('MYSQL_DATABASE');
         $user = cavemen_env('MYSQL_USER');
         $password = cavemen_env('MYSQL_PASSWORD', '');
-        // Percent-encode dbname so names with spaces (e.g. "My DB") work in the DSN.
-        $dsn = 'mysql:host=' . $host . ';port=' . $port . ';dbname=' . rawurlencode($dbname) . ';charset=utf8mb4';
-        $pdo = new PDO($dsn, $user, $password, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        ]);
-    } else {
+        // PDO does not decode a percent-encoded dbname, and a space in the name
+        // must not be rewritten. Select the database after connecting.
+        $dsn = 'mysql:host=' . $host . ';port=' . $port . ';charset=utf8mb4';
+        try {
+            $connected = new PDO($dsn, $user, $password, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            ]);
+            if ($dbname !== '') {
+                $connected->exec('USE `' . str_replace('`', '``', $dbname) . '`');
+            }
+            $pdo = $connected;
+        } catch (PDOException $e) {
+            // The built-in preview server is local only. cPanel keeps failing closed.
+            if (PHP_SAPI !== 'cli-server') {
+                throw $e;
+            }
+            error_log('[cavemen] MySQL unreachable on local preview, using SQLite: ' . $e->getMessage());
+            $pdo = null;
+        }
+    }
+    if (!$pdo instanceof PDO) {
         $dataDir = cavemen_site_root() . '/data';
         if (!is_dir($dataDir)) {
             mkdir($dataDir, 0755, true);
@@ -643,6 +693,39 @@ function cavemen_validate_registration($payload)
     ];
 }
 
+function cavemen_validate_asali_two_registration($payload)
+{
+    if (!is_array($payload)) {
+        $payload = [];
+    }
+    $fullName = trim((string) ($payload['fullName'] ?? ''));
+    $phone = trim((string) ($payload['phone'] ?? ''));
+    $email = trim((string) ($payload['email'] ?? ''));
+    $gender = trim((string) ($payload['gender'] ?? ''));
+    $discovery = trim((string) ($payload['discovery'] ?? ''));
+    $notes = cavemen_normalize_optional($payload['notes'] ?? '');
+
+    if ($fullName === '' || $phone === '' || $email === '' || $gender === '' || $discovery === '') {
+        return ['error' => 'Please complete all required fields.'];
+    }
+    if (strpos($email, '@') === false) {
+        return ['error' => 'Please enter a valid email address.'];
+    }
+
+    return [
+        'data' => [
+            'fullName' => $fullName,
+            'phone' => $phone,
+            'email' => $email,
+            'gender' => $gender,
+            'discovery' => $discovery,
+            'attendanceType' => cavemen_asali_two_attendance_type(),
+            'ticketPriceNaira' => 25000,
+            'notes' => $notes,
+        ],
+    ];
+}
+
 function cavemen_validate_asali_campus_registration($payload)
 {
     if (!is_array($payload)) {
@@ -906,6 +989,12 @@ function cavemen_generate_ticket_code($registrationId)
     return "ASALI9-{$registrationId}-{$suffix}";
 }
 
+function cavemen_generate_asali_two_ticket_code($registrationId)
+{
+    $suffix = strtoupper(bin2hex(random_bytes(4)));
+    return "ASALI2-{$registrationId}-{$suffix}";
+}
+
 function cavemen_generate_dahk_ticket_code($registrationId)
 {
     $suffix = strtoupper(bin2hex(random_bytes(4)));
@@ -913,11 +1002,14 @@ function cavemen_generate_dahk_ticket_code($registrationId)
 }
 
 /**
- * @return 'asali'|'dahk'|'tatsuniya'|'kanti'
+ * @return 'asali'|'asali2'|'dahk'|'tatsuniya'|'kanti'
  */
 function cavemen_checkout_kind($txRef)
 {
     $ref = (string) $txRef;
+    if (strpos($ref, 'ASALI2-') === 0) {
+        return 'asali2';
+    }
     if (strpos($ref, 'DAHK-') === 0) {
         return 'dahk';
     }
@@ -940,7 +1032,7 @@ function cavemen_registration_table_for_txref($txRef)
     if ($kind === 'dahk') {
         return 'dahk_seasons_registrations';
     }
-    if ($kind === 'asali') {
+    if ($kind === 'asali' || $kind === 'asali2') {
         return 'asali_registrations';
     }
     throw new InvalidArgumentException('Not a ticket registration reference');
@@ -1180,16 +1272,41 @@ function cavemen_flutterwave_init_payment_v4($txRef, $amountNaira, $customer, $r
         throw new RuntimeException($msg);
     }
     $j = $res['data'] ?? [];
-    $link = '';
-    if (!empty($j['data']['checkout_url'])) {
-        $link = (string) $j['data']['checkout_url'];
-    } elseif (!empty($j['data']['link'])) {
-        $link = (string) $j['data']['link'];
-    }
+    $link = cavemen_flutterwave_checkout_link(is_array($j) ? $j : []);
     if ($link === '') {
-        throw new RuntimeException($j['message'] ?? 'Flutterwave did not return a checkout URL.');
+        throw new RuntimeException('Flutterwave did not return a payment link.');
     }
     return $link;
+}
+
+/**
+ * @param array<string,mixed> $payload
+ */
+function cavemen_flutterwave_checkout_link(array $payload)
+{
+    $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+    $next = is_array($data['next_action'] ?? null) ? $data['next_action'] : [];
+    $redirect = is_array($next['redirect_url'] ?? null) ? $next['redirect_url'] : [];
+    $candidates = [
+        $data['checkout_url'] ?? null,
+        $data['link'] ?? null,
+        $data['payment_link'] ?? null,
+        $data['url'] ?? null,
+        $redirect['url'] ?? null,
+        $payload['checkout_url'] ?? null,
+        $payload['link'] ?? null,
+    ];
+    foreach ($candidates as $candidate) {
+        $url = trim((string) $candidate);
+        if (strpos($url, 'https://') !== 0 && strpos($url, 'http://') !== 0) {
+            continue;
+        }
+        if (strpos($url, '/hosted/pay/che_') !== false) {
+            continue;
+        }
+        return $url;
+    }
+    return '';
 }
 
 /**
@@ -1197,19 +1314,19 @@ function cavemen_flutterwave_init_payment_v4($txRef, $amountNaira, $customer, $r
  */
 function cavemen_flutterwave_init_payment($txRef, $amountNaira, $customer, $redirectUrl, $registrationId, $attendanceType, array $flow = [])
 {
-    if (cavemen_flutterwave_uses_v4()) {
-        return cavemen_flutterwave_init_payment_v4(
-            $txRef,
-            $amountNaira,
-            $customer,
-            $redirectUrl,
-            $registrationId,
-            $attendanceType,
-            $flow
-        );
-    }
     $secret = cavemen_flutterwave_secret_key();
     if ($secret === '') {
+        if (cavemen_flutterwave_uses_v4()) {
+            return cavemen_flutterwave_init_payment_v4(
+                $txRef,
+                $amountNaira,
+                $customer,
+                $redirectUrl,
+                $registrationId,
+                $attendanceType,
+                $flow
+            );
+        }
         return null;
     }
     $publicBase = cavemen_public_base_url();
@@ -1220,7 +1337,7 @@ function cavemen_flutterwave_init_payment($txRef, $amountNaira, $customer, $redi
         'amount' => (string) $amountNaira,
         'currency' => 'NGN',
         'redirect_url' => $redirectUrl,
-        'payment_options' => 'card,account,ussd,banktransfer,mobilemoney',
+        'payment_options' => 'card,account,ussd,banktransfer',
         'customer' => [
             'email' => $customer['email'],
             'phonenumber' => cavemen_fw_normalize_phone($customer['phone']),
@@ -1254,13 +1371,15 @@ function cavemen_flutterwave_init_payment($txRef, $amountNaira, $customer, $redi
 }
 
 /**
- * @return bool
+ * Successful charge fields used to match a registration before a ticket is emailed.
+ *
+ * @return array{reference:string,amount:float,currency:string,raw:array<string,mixed>}|null
  */
-function cavemen_flutterwave_verify_transaction($transactionId)
+function cavemen_flutterwave_verified_charge($transactionId)
 {
     $id = (string) $transactionId;
     if ($id === '') {
-        return false;
+        return null;
     }
     if (cavemen_flutterwave_uses_v4()) {
         $token = cavemen_flutterwave_access_token();
@@ -1269,15 +1388,15 @@ function cavemen_flutterwave_verify_transaction($transactionId)
             ['X-Trace-Id: ' . cavemen_flutterwave_trace_id()],
             $token
         );
-        if (!($res['ok'] ?? false)) {
-            return false;
+        $data = is_array($res['data']['data'] ?? null) ? $res['data']['data'] : [];
+        $status = isset($data['status']) ? (string) $data['status'] : '';
+        if (($res['ok'] ?? false) && ($status === 'succeeded' || $status === 'successful')) {
+            return cavemen_normalize_verified_charge($data);
         }
-        $status = isset($res['data']['data']['status']) ? (string) $res['data']['data']['status'] : '';
-        return $status === 'succeeded' || $status === 'successful';
     }
     $secret = cavemen_flutterwave_secret_key();
     if ($secret === '') {
-        return false;
+        return null;
     }
     $url = 'https://api.flutterwave.com/v3/transactions/' . rawurlencode($id) . '/verify';
     $ch = curl_init($url);
@@ -1290,13 +1409,61 @@ function cavemen_flutterwave_verify_transaction($transactionId)
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
     if ($out === false) {
-        return false;
+        return null;
     }
     $j = json_decode($out, true);
-    return $code >= 200 && $code < 300
-        && is_array($j)
-        && ($j['status'] ?? '') === 'success'
-        && ($j['data']['status'] ?? '') === 'successful';
+    $data = is_array($j['data'] ?? null) ? $j['data'] : [];
+    if ($code < 200 || $code >= 300 || !is_array($j) || ($j['status'] ?? '') !== 'success') {
+        return null;
+    }
+    if (($data['status'] ?? '') !== 'successful' && ($data['status'] ?? '') !== 'succeeded') {
+        return null;
+    }
+
+    return cavemen_normalize_verified_charge($data);
+}
+
+/**
+ * @param array<string,mixed> $data
+ * @return array{reference:string,amount:float,currency:string,raw:array<string,mixed>}
+ */
+function cavemen_normalize_verified_charge(array $data)
+{
+    $reference = '';
+    if (isset($data['tx_ref']) && (string) $data['tx_ref'] !== '') {
+        $reference = (string) $data['tx_ref'];
+    } elseif (isset($data['reference'])) {
+        $reference = (string) $data['reference'];
+    }
+
+    return [
+        'reference' => $reference,
+        'amount' => isset($data['amount']) ? (float) $data['amount'] : 0.0,
+        'currency' => isset($data['currency']) ? strtoupper((string) $data['currency']) : '',
+        'raw' => $data,
+    ];
+}
+
+function cavemen_charge_amount_matches($amount, $priceNaira)
+{
+    $price = (float) $priceNaira;
+    if ($price <= 0) {
+        return false;
+    }
+    $charged = (float) $amount;
+    if (abs($charged - $price) < 0.5) {
+        return true;
+    }
+
+    return abs(($charged / 100) - $price) < 0.5;
+}
+
+/**
+ * @return bool
+ */
+function cavemen_flutterwave_verify_transaction($transactionId)
+{
+    return cavemen_flutterwave_verified_charge($transactionId) !== null;
 }
 
 /**
@@ -1369,7 +1536,11 @@ function cavemen_flutterwave_meta($metaEvent, $registrationId, $attendanceType, 
         ['metaname' => 'customer_full_name', 'metavalue' => (string) ($customer['name'] ?? '')],
         ['metaname' => 'customer_email', 'metavalue' => (string) ($customer['email'] ?? '')],
     ];
-    if ($metaEvent === 'asali' || $metaEvent === 'dahk') {
+    if ($metaEvent === 'asali2') {
+        $meta[] = ['metaname' => 'event_datetime', 'metavalue' => cavemen_asali_two_when()];
+        $meta[] = ['metaname' => 'event_venue', 'metavalue' => cavemen_asali_two_venue()];
+        $meta[] = ['metaname' => 'event_flier', 'metavalue' => cavemen_cloudinary_asset_url('assets/asali-2-flier.jpg', '')];
+    } elseif ($metaEvent === 'asali' || $metaEvent === 'dahk') {
         $isDahk = $metaEvent === 'dahk';
         $meta[] = ['metaname' => 'event_datetime', 'metavalue' => cavemen_event_when($isDahk)];
         $meta[] = ['metaname' => 'event_venue', 'metavalue' => cavemen_event_venue($isDahk)];
@@ -1493,19 +1664,28 @@ function cavemen_build_ticket_pdf_attachment(array $reg, $txRef, $isDahk)
     require_once $autoload;
     require_once cavemen_site_root() . '/lib/AsaliTicketPdfHtml.php';
     require_once cavemen_site_root() . '/lib/CavemenTicketQr.php';
-    $eventName = $isDahk ? cavemen_dahk_event_name() : cavemen_event_name();
-    $venue = cavemen_event_venue($isDahk);
-    $filename = $isDahk ? 'cavemen-dahk-seasons-ticket.pdf' : 'cavemen-asali-ticket.pdf';
+    $isAsaliTwo = cavemen_is_asali_two($txRef, $reg);
+    $eventName = $isAsaliTwo
+        ? cavemen_asali_two_event_name()
+        : ($isDahk ? cavemen_dahk_event_name() : cavemen_event_name());
+    $venue = $isAsaliTwo ? cavemen_asali_two_venue() : cavemen_event_venue($isDahk);
+    $filename = $isDahk
+        ? 'cavemen-dahk-seasons-ticket.pdf'
+        : ($isAsaliTwo ? 'cavemen-asali-2-ticket.pdf' : 'cavemen-asali-ticket.pdf');
+    $pdfOptions = [
+        'isDahk' => $isDahk,
+        'eventWhen' => $isAsaliTwo ? cavemen_asali_two_when() : cavemen_event_when($isDahk),
+    ];
+    if ($isAsaliTwo) {
+        $pdfOptions['seriesLabel'] = 'ASALI 2.0';
+    }
     $html = AsaliTicketPdfHtml::build(
         $reg,
         $eventName,
         $venue,
         (string) $txRef,
         CavemenTicketQr::pngBytes((string) $txRef),
-        [
-            'isDahk' => $isDahk,
-            'eventWhen' => cavemen_event_when($isDahk),
-        ]
+        $pdfOptions
     );
     $options = new \Dompdf\Options();
     $options->set('isRemoteEnabled', false);
@@ -1616,7 +1796,9 @@ function cavemen_build_share_cards(array $registration, array $pass, $event, $is
         'attendanceType' => $registration['attendanceType'] ?? '',
         'isDahk' => $isDahk,
         'eventName' => $event,
-        'seriesLabel' => $isDahk ? 'DAHK · The Experience' : 'Asali · Poetry Sessions',
+        'seriesLabel' => $isDahk
+            ? 'DAHK · The Experience'
+            : ($event === cavemen_asali_two_event_name() ? 'Asali 2.0' : 'Asali · Poetry Sessions'),
         'when' => $pass['when'],
         'venue' => cavemen_share_venue_line($pass['venue']),
     ];
@@ -1644,8 +1826,13 @@ function cavemen_build_share_cards(array $registration, array $pass, $event, $is
 function cavemen_share_venue_line($venue)
 {
     $parts = array_values(array_filter(array_map('trim', explode(',', (string) $venue))));
-    if (count($parts) <= 2) {
-        return 'Cavemen Africa · ' . implode(', ', $parts);
+    if ($parts === []) {
+        return 'Cavemen Africa';
+    }
+    if (count($parts) <= 2 || !preg_match('/^(no\.?\s*)?\d/i', $parts[0])) {
+        $line = count($parts) === 1 ? $parts[0] : $parts[0] . ', ' . $parts[count($parts) - 1];
+
+        return 'Cavemen Africa · ' . $line;
     }
 
     return 'Cavemen Africa · ' . $parts[count($parts) - 3] . ', ' . $parts[count($parts) - 2];
@@ -1672,16 +1859,22 @@ function cavemen_ticket_pass_context(array $registration, $txRef, $isDahk, array
     if ($ref === '') {
         $ref = (string) ($charge['tx_ref'] ?? $registration['txRef'] ?? $registration['ticketCode'] ?? '');
     }
-    $amount = isset($charge['amount']) ? (float) $charge['amount'] : (float) ($registration['ticketPriceNaira'] ?? 0);
+    $amount = (float) ($registration['ticketPriceNaira'] ?? 0);
+    if ($amount <= 0 && isset($charge['amount'])) {
+        $amount = (float) $charge['amount'];
+    }
+    $isAsaliTwo = cavemen_is_asali_two($txRef, $registration);
     $when = (string) ($meta['event_datetime'] ?? '');
-    if ($when === '') {
-        $when = cavemen_event_when($isDahk);
+    if ($when === '' || $isAsaliTwo) {
+        $when = $isAsaliTwo ? cavemen_asali_two_when() : cavemen_event_when($isDahk);
     }
     $venue = (string) ($meta['event_venue'] ?? '');
-    if ($venue === '') {
-        $venue = cavemen_event_venue($isDahk);
+    if ($venue === '' || $isAsaliTwo) {
+        $venue = $isAsaliTwo ? cavemen_asali_two_venue() : cavemen_event_venue($isDahk);
     }
-    $flier = (string) ($meta['event_flier'] ?? '');
+    $flier = $isAsaliTwo
+        ? cavemen_cloudinary_asset_url('assets/asali-2-flier.jpg', '')
+        : (string) ($meta['event_flier'] ?? '');
     if ($flier === '') {
         $flier = cavemen_event_flier_url($isDahk);
     }
@@ -1708,18 +1901,25 @@ function cavemen_handle_api_health()
         && (string) cavemen_env('SMTP_PASS', '') !== '';
     $dbName = cavemen_uses_mysql() ? 'mysql' : 'sqlite';
     $dbConnected = false;
+    $dbErrorCode = '';
     try {
         $pdo = cavemen_pdo();
         $pdo->query('SELECT 1');
         $dbConnected = true;
     } catch (Throwable $e) {
         error_log('[cavemen] health: database unreachable: ' . $e->getMessage());
+        if ($e instanceof PDOException && isset($e->errorInfo[1]) && $e->errorInfo[1] !== null) {
+            $dbErrorCode = (string) $e->errorInfo[1];
+        } elseif (preg_match('/\[(\d{4})\]/', $e->getMessage(), $match)) {
+            $dbErrorCode = $match[1];
+        }
     }
     $hasResend = (string) cavemen_env('RESEND_API_KEY', '') !== '';
     cavemen_json_response(200, [
         'ok' => true,
         'database' => $dbName,
         'databaseConnected' => $dbConnected,
+        'databaseErrorCode' => $dbErrorCode,
         'service' => 'cavemen-africa',
         'php' => true,
         'flutterwaveApi' => $hasFw,
@@ -1729,6 +1929,10 @@ function cavemen_handle_api_health()
         'flutterwaveEncryption' => $hasFwEncryption,
         'smtp' => $hasSmtp,
         'resend' => $hasResend,
+        'gd' => extension_loaded('gd'),
+        'mbstring' => extension_loaded('mbstring'),
+        'dom' => extension_loaded('dom'),
+        'zlib' => extension_loaded('zlib'),
     ]);
 }
 
@@ -1873,6 +2077,99 @@ function cavemen_handle_api_asali_registrations_post()
         ]);
     } catch (Throwable $e) {
         error_log('[cavemen] Asali registration error: ' . $e->getMessage());
+        cavemen_json_response(500, [
+            'error' => 'Registration could not be completed. Please try again in a moment or contact info@cavemen.africa.',
+        ]);
+    }
+}
+
+function cavemen_handle_api_asali_two_registrations_post()
+{
+    try {
+        $pdo = cavemen_pdo();
+        try {
+            $raw = cavemen_read_request_body(65536);
+        } catch (RuntimeException $e) {
+            if ($e->getMessage() === 'Payload too large') {
+                cavemen_json_response(413, ['error' => 'Request body too large.']);
+                return;
+            }
+            error_log('[cavemen] Asali 2.0 registration request body: ' . $e->getMessage());
+            cavemen_json_response(400, ['error' => 'Could not read the registration request. Please try again.']);
+            return;
+        }
+        $payload = json_decode($raw ?: '[]', true);
+        if (!is_array($payload)) {
+            cavemen_json_response(400, ['error' => 'Invalid JSON request body.']);
+            return;
+        }
+        $validation = cavemen_validate_asali_two_registration($payload);
+        if (isset($validation['error'])) {
+            cavemen_json_response(400, ['error' => $validation['error']]);
+            return;
+        }
+        $data = $validation['data'];
+
+        $ins = $pdo->prepare('INSERT INTO asali_registrations (
+    full_name, phone, email, gender, discovery, attendance_type, ticket_price_naira, notes, payment_status
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'pending\')');
+        $ins->execute([
+            $data['fullName'],
+            $data['phone'],
+            $data['email'],
+            $data['gender'],
+            $data['discovery'],
+            $data['attendanceType'],
+            $data['ticketPriceNaira'],
+            $data['notes'],
+        ]);
+        $registrationId = (int) $pdo->lastInsertId();
+        $txRef = 'ASALI2-' . $registrationId . '-' . (int) (microtime(true) * 1000);
+        $upd = $pdo->prepare('UPDATE asali_registrations SET tx_ref = :tx WHERE id = :id');
+        $upd->execute([':tx' => $txRef, ':id' => $registrationId]);
+
+        $thankYou = cavemen_public_base_url() . '/asali/2.0/thank-you/?tx_ref=' . rawurlencode($txRef);
+        $started = cavemen_begin_flutterwave_payment(
+            $txRef,
+            $data['ticketPriceNaira'],
+            [
+                'email' => $data['email'],
+                'phone' => $data['phone'],
+                'name' => $data['fullName'],
+            ],
+            $thankYou,
+            $registrationId,
+            $data['attendanceType'],
+            [
+                'eventTitle' => cavemen_asali_two_event_name(),
+                'metaEvent' => 'asali2',
+                'description' => 'Asali 2.0 — Cavemen Africa',
+            ],
+            '',
+            function () use ($pdo, $registrationId) {
+                $del = $pdo->prepare('DELETE FROM asali_registrations WHERE id = ?');
+                $del->execute([$registrationId]);
+            }
+        );
+        if (isset($started['error'])) {
+            cavemen_json_response($started['status'], ['error' => $started['error']]);
+            return;
+        }
+        cavemen_json_response(201, [
+            'ok' => true,
+            'registrationId' => $registrationId,
+            'message' => 'Registration received successfully.',
+            'paymentUrl' => $started['paymentUrl'],
+            'ticketPriceNaira' => $data['ticketPriceNaira'],
+            'paymentFlow' => $started['flow'],
+        ]);
+    } catch (PDOException $e) {
+        error_log('[cavemen] Asali 2.0 registration PDO error: ' . $e->getMessage());
+        cavemen_json_response(503, [
+            'error' => 'Registration could not be saved. The database may be misconfigured (check MYSQL_* in .env and cPanel MySQL user privileges).',
+        ]);
+    } catch (Throwable $e) {
+        error_log('[cavemen] Asali 2.0 registration error: ' . $e->getMessage());
         cavemen_json_response(500, [
             'error' => 'Registration could not be completed. Please try again in a moment or contact info@cavemen.africa.',
         ]);
@@ -2295,7 +2592,7 @@ function cavemen_handle_api_flutterwave_webhook()
     $kind = cavemen_checkout_kind((string) $txRef);
     if (isset($meta['cavemen_event'])) {
         $fromMeta = (string) $meta['cavemen_event'];
-        if (in_array($fromMeta, ['asali', 'dahk', 'tatsuniya', 'kanti'], true)) {
+        if (in_array($fromMeta, ['asali', 'asali2', 'dahk', 'tatsuniya', 'kanti'], true)) {
             $kind = $fromMeta;
         }
     }
@@ -2335,14 +2632,32 @@ function cavemen_handle_api_flutterwave_webhook()
         cavemen_json_response(200, ['received' => true, 'ignored' => true]);
         return;
     }
-    if ($reg['paymentStatus'] === 'paid' && !empty($reg['ticketEmailSentAt'])) {
+    $issued = cavemen_issue_registration_ticket($pdo, $reg, $table, (string) $txRef, (string) $transactionId, is_array($d) ? $d : []);
+    if ($issued === 'duplicate') {
         cavemen_json_response(200, ['received' => true, 'duplicate' => true]);
         return;
+    }
+    cavemen_json_response(200, ['received' => true]);
+}
+
+/**
+ * Mark a registration paid and email the same PDF gate pass Asali Poetry Sessions sends.
+ *
+ * @param array<string,mixed> $reg
+ * @param array<string,mixed> $charge
+ * @return 'duplicate'|'issued'
+ */
+function cavemen_issue_registration_ticket(PDO $pdo, array $reg, $table, $txRef, $transactionId, array $charge = [])
+{
+    if ($reg['paymentStatus'] === 'paid' && !empty($reg['ticketEmailSentAt'])) {
+        return 'duplicate';
     }
     $ticketCode = $reg['ticketCode'] ?: (
         $table === 'dahk_seasons_registrations'
             ? cavemen_generate_dahk_ticket_code($reg['id'])
-            : cavemen_generate_ticket_code($reg['id'])
+            : (cavemen_is_asali_two((string) $txRef, $reg)
+                ? cavemen_generate_asali_two_ticket_code($reg['id'])
+                : cavemen_generate_ticket_code($reg['id']))
     );
     if ($reg['paymentStatus'] !== 'paid') {
         $st = $pdo->prepare("UPDATE {$table} SET
@@ -2359,17 +2674,23 @@ function cavemen_handle_api_flutterwave_webhook()
         $st = $pdo->prepare("UPDATE {$table} SET ticket_code = :code WHERE id = :id");
         $st->execute([':code' => $ticketCode, ':id' => $reg['id']]);
     }
-    $reg = cavemen_fetch_registration_by_id($pdo, $reg['id'], $table);
+    $fresh = cavemen_fetch_registration_by_id($pdo, $reg['id'], $table);
+    if (is_array($fresh)) {
+        $reg = $fresh;
+    }
     $reg['ticketCode'] = $ticketCode;
+    $reg['paymentStatus'] = 'paid';
     if (empty($reg['ticketEmailSentAt'])) {
         try {
-            $eventNameForEmail = $table === 'dahk_seasons_registrations' ? cavemen_dahk_event_name() : cavemen_event_name();
+            $eventNameForEmail = $table === 'dahk_seasons_registrations'
+                ? cavemen_dahk_event_name()
+                : (cavemen_is_asali_two((string) $txRef, $reg) ? cavemen_asali_two_event_name() : cavemen_event_name());
             $sent = cavemen_send_ticket_email_php(
                 $reg,
                 $eventNameForEmail,
                 (string) $txRef,
                 $table === 'dahk_seasons_registrations',
-                is_array($d) ? $d : []
+                $charge
             );
             if ($sent) {
                 $m = $pdo->prepare("UPDATE {$table} SET ticket_email_sent_at = CURRENT_TIMESTAMP WHERE id = ?");
@@ -2379,7 +2700,8 @@ function cavemen_handle_api_flutterwave_webhook()
             error_log('[cavemen] ticket email: ' . $e->getMessage());
         }
     }
-    cavemen_json_response(200, ['received' => true]);
+
+    return 'issued';
 }
 
 function cavemen_generate_tatsuniya_code($registrationId)
@@ -2610,11 +2932,45 @@ function cavemen_handle_registration_payment_status()
     }
     $table = cavemen_registration_table_for_txref($txRef);
     $isDahk = $table === 'dahk_seasons_registrations';
+    $transactionId = '';
+    if (isset($_GET['transaction_id'])) {
+        $transactionId = trim((string) $_GET['transaction_id']);
+    }
+    if ($transactionId === '' && isset($_GET['transactionId'])) {
+        $transactionId = trim((string) $_GET['transactionId']);
+    }
+    $incomingStatus = isset($_GET['status']) ? strtolower(trim((string) $_GET['status'])) : '';
+    $returnPaid = in_array($incomingStatus, ['successful', 'succeeded', 'completed', 'success'], true);
+    if ($transactionId !== '' && $returnPaid && ($reg['paymentStatus'] !== 'paid' || empty($reg['ticketEmailSentAt']))) {
+        $charge = cavemen_flutterwave_verified_charge($transactionId);
+        $currencyOk = $charge !== null && ($charge['currency'] === '' || $charge['currency'] === 'NGN');
+        if (
+            $charge !== null
+            && $charge['reference'] === $txRef
+            && $currencyOk
+            && cavemen_charge_amount_matches($charge['amount'], $reg['ticketPriceNaira'])
+        ) {
+            cavemen_issue_registration_ticket($pdo, $reg, $table, $txRef, $transactionId, $charge['raw']);
+            $fresh = cavemen_fetch_registration_by_id($pdo, $reg['id'], $table);
+            if (is_array($fresh)) {
+                $reg = $fresh;
+            }
+        }
+    } elseif ($reg['paymentStatus'] === 'paid' && empty($reg['ticketEmailSentAt'])) {
+        $storedId = (string) ($reg['flutterwaveTransactionId'] ?? '');
+        cavemen_issue_registration_ticket($pdo, $reg, $table, $txRef, $storedId, []);
+        $fresh = cavemen_fetch_registration_by_id($pdo, $reg['id'], $table);
+        if (is_array($fresh)) {
+            $reg = $fresh;
+        }
+    }
     $paid = $reg['paymentStatus'] === 'paid';
     $hasCode = !empty($reg['ticketCode']);
     $ticketReady = $paid && $hasCode;
     $pdf = $ticketReady ? cavemen_public_ticket_pdf_url($txRef, $isDahk) : null;
-    $eventName = $isDahk ? cavemen_dahk_event_name() : cavemen_event_name();
+    $eventName = $isDahk
+        ? cavemen_dahk_event_name()
+        : (cavemen_is_asali_two($txRef, $reg) ? cavemen_asali_two_event_name() : cavemen_event_name());
     cavemen_json_response(200, [
         'status' => $paid ? 'paid' : 'pending',
         'eventName' => $eventName,
@@ -2841,6 +3197,7 @@ function cavemen_hosted_pay_context(PDO $pdo, $txRef)
         return null;
     }
     $isDahk = $kind === 'dahk';
+    $isAsaliTwo = $kind === 'asali2';
     return [
         'id' => $reg['id'],
         'fullName' => $reg['fullName'],
@@ -2848,11 +3205,16 @@ function cavemen_hosted_pay_context(PDO $pdo, $txRef)
         'phone' => $reg['phone'],
         'amount' => $reg['ticketPriceNaira'],
         'paid' => $reg['paymentStatus'] === 'paid',
-        'event' => $isDahk ? 'dahk' : 'asali',
-        'title' => $isDahk ? cavemen_dahk_event_name() : cavemen_event_name(),
+        'event' => $isDahk ? 'dahk' : ($isAsaliTwo ? 'asali2' : 'asali'),
+        'title' => $isDahk
+            ? cavemen_dahk_event_name()
+            : ($isAsaliTwo ? cavemen_asali_two_event_name() : cavemen_event_name()),
         'description' => 'Payment — Cavemen Africa',
-        'thankYou' => $base . ($isDahk ? '/dahk-seasons/register/thank-you/' : '/asali/register/thank-you/')
-            . '?tx_ref=' . rawurlencode($txRef),
+        'thankYou' => $base . (
+            $isDahk
+                ? '/dahk-seasons/register/thank-you/'
+                : ($isAsaliTwo ? '/asali/2.0/thank-you/' : '/asali/register/thank-you/')
+        ) . '?tx_ref=' . rawurlencode($txRef),
     ];
 }
 
@@ -2945,7 +3307,16 @@ function cavemen_output_registration_ticket_pdf()
     }
     $table = cavemen_registration_table_for_txref($txRef);
     $isDahk = $table === 'dahk_seasons_registrations';
-    $built = cavemen_build_ticket_pdf_attachment($reg, $txRef, $isDahk);
+    try {
+        $built = cavemen_build_ticket_pdf_attachment($reg, $txRef, $isDahk);
+    } catch (Throwable $e) {
+        error_log('[cavemen] ticket pdf: ' . $e->getMessage());
+        cavemen_json_response(500, [
+            'error' => 'Ticket PDF could not be created.',
+            'detail' => $e->getMessage(),
+        ]);
+        return;
+    }
     if ($built === null) {
         cavemen_json_response(500, [
             'error' => 'PDF is not set up. Run: composer install in the site/ folder (requires dompdf).',

@@ -259,6 +259,20 @@ code {
   height: auto;
 }
 
+.evening-flier {
+  margin: 1.75rem 0 0;
+  max-width: 26rem;
+}
+
+.evening-flier img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+}
+
 /* When no full raster banner ships in-repo, SVG mark sits framed in hero box */
 .hero__banner .registration-banner-graphic {
   width: auto;
@@ -1130,6 +1144,31 @@ code {
   color: var(--color-ink-muted);
 }
 
+.faq-item--media {
+  padding: 0;
+  overflow: hidden;
+}
+
+.faq-item--media img {
+  display: block;
+  width: 100%;
+  height: 22rem;
+  object-fit: cover;
+  object-position: center 42%;
+}
+
+.faq-item--open-mic img {
+  object-position: center 12%;
+}
+
+.faq-item__body {
+  padding: 1.5rem 1.65rem 1.65rem;
+}
+
+.faq-item__body p {
+  margin-top: 0.55rem;
+}
+
 .cta-panel {
   padding: 2rem;
   background: var(--color-forest);
@@ -1695,6 +1734,10 @@ code {
   .site-footer__grid,
   .article-featured__link {
     grid-template-columns: 1fr;
+  }
+
+  .faq-item--media img {
+    height: 16rem;
   }
 
   .grid--articles {

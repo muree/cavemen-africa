@@ -14,6 +14,8 @@ GitHub: [github.com/muree/cavemen-africa](https://github.com/muree/cavemen-afric
 | --- | --- |
 | `/` | Home |
 | `/asali/` | Asali Poetry Sessions |
+| `/asali/2.0/` | Asali 2.0: Coffee & Poetry — paid registration, ₦25,000, Wednesday 30 December 2026 at 3:00 PM, Nala's Rooftop by Zazu, 17 Audu Bako Way, JHD Plaza, Kano |
+| `/asali/2.0/thank-you/` | After Flutterwave for Asali 2.0 |
 | `/asali/register/` | Paid Asali tickets (Performer ₦5,000 / Audience ₦4,000) |
 | `/asali/register/thank-you/` | After Flutterwave |
 | `/asali/school-register/` | Free Asali Campus Tour RSVP (UniMaid, 14 Nov 2026) |
@@ -81,6 +83,7 @@ Copy `site/.env` from the template below. Do not commit it. Local MySQL must be 
 | Form | Payment | Table |
 | --- | --- | --- |
 | Asali register | Flutterwave v4 | `asali_registrations` |
+| Asali 2.0 | Flutterwave v4, ₦25,000 | `asali_registrations` (`attendance_type` Asali 2.0, `tx_ref` ASALI2-) |
 | Asali Campus Tour | None (RSVP) | `asali_campus_registrations` |
 | DAHK register | Flutterwave v4 | `dahk_seasons_registrations` |
 | Tatsuniya register | Flutterwave v4 | `tatsuniya_registrations` |
@@ -89,11 +92,12 @@ Copy `site/.env` from the template below. Do not commit it. Local MySQL must be 
 **Prices (code defaults)**
 
 - Asali Performer ₦5,000, Audience ₦4,000
+- Asali 2.0 ₦25,000
 - DAHK package ₦20,000
 - Tatsuniya ₦15,000 (`TATSUNIYA_FEE_NAIRA`)
 - Kanti book ₦20,000, single vial ₦3,000, full vial set ₦21,000
 
-Paid flow: form POST → row with `payment_status=pending` → Flutterwave checkout session → thank-you page polls status → webhook marks paid and emails ticket/confirmation.
+Paid flow: form POST → row with `payment_status=pending` → Flutterwave checkout → thank-you page polls status. A verified return, or the webhook, marks the row paid and emails the PDF ticket to the registered address.
 
 Campus Tour has no checkout. Success is an on-page message.
 
@@ -107,6 +111,7 @@ Kanti delivery **State** is a picker of Nigeria’s 36 states plus F.C.T. (`sele
 | --- | --- | --- |
 | `health` | GET | Keys, DB, PHP sanity |
 | `asali-registrations` | POST | Paid Asali |
+| `asali-two-registrations` | POST | Paid Asali 2.0 |
 | `asali-campus-registrations` | POST | Campus RSVP |
 | `asali-payment-status` | GET | `?tx_ref=` |
 | `asali-ticket-pdf` | GET | `?tx_ref=` |
@@ -190,6 +195,7 @@ MYSQL_PASSWORD=
 FLUTTERWAVE_CLIENT_ID=
 FLUTTERWAVE_CLIENT_SECRET=
 FLUTTERWAVE_ENCRYPTION_KEY=
+FLUTTERWAVE_SECRET_KEY=
 FLUTTERWAVE_SECRET_HASH=
 FLUTTERWAVE_ENVIRONMENT=live
 

@@ -103,6 +103,10 @@ if (is_readable($outFile)) {
 $files = [
     $root . '/assets/Logo-no-bg.PNG' => 'cavemen-africa/assets/logo-no-bg',
     $root . '/assets/asali-registration-banner.png' => 'cavemen-africa/assets/asali-registration-banner',
+    $root . '/assets/asali-poetry-banner.jpg' => 'cavemen-africa/assets/asali-poetry-banner',
+    $root . '/assets/asali-2-coffee-company.jpg' => 'cavemen-africa/assets/asali-2-coffee-company',
+    $root . '/assets/asali-2-flier.jpg' => 'cavemen-africa/assets/asali-2-flier',
+    $root . '/assets/asali-2-open-mic.jpg' => 'cavemen-africa/assets/asali-2-open-mic',
     $root . '/assets/asaliunimaid.jpeg' => 'cavemen-africa/assets/asali-unimaid',
     $root . '/assets/cavemen-favicon.png' => 'cavemen-africa/assets/cavemen-favicon',
     $root . '/assets/cavemen-icon.svg' => 'cavemen-africa/assets/cavemen-icon',

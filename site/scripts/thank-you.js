@@ -5,6 +5,8 @@
     params.get("txRef") ||
     params.get("cavemen_tx_ref") ||
     params.get("ref");
+  const transactionId = params.get("transaction_id") || params.get("transactionId") || "";
+  const paymentStatus = params.get("status") || "";
 
   const statusRoot = document.querySelector("[data-thankyou-status]");
   const downloadRow = document.querySelector("[data-thankyou-download]");
@@ -72,10 +74,16 @@
 
   async function poll() {
     try {
-      const res = await fetch(
-        window.cavemenApiEndpoint("asali-payment-status", { tx_ref: txRef }),
-        { cache: "no-store" },
-      );
+      const query = { tx_ref: txRef };
+      if (transactionId) {
+        query.transaction_id = transactionId;
+      }
+      if (paymentStatus) {
+        query.status = paymentStatus;
+      }
+      const res = await fetch(window.cavemenApiEndpoint("asali-payment-status", query), {
+        cache: "no-store",
+      });
       if (!res.ok) {
         throw new Error(String(res.status));
       }

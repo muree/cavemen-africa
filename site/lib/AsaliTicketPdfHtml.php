@@ -17,7 +17,6 @@ class AsaliTicketPdfHtml
     public static function build(array $reg, $eventName, $venueLine, $txRef, $qrPng = null, array $options = [])
     {
         $name = self::e($reg['fullName'] ?? '');
-        $type = self::e($reg['attendanceType'] ?? '');
         $amountNaira = (int) ($reg['ticketPriceNaira'] ?? 0);
         $amount = self::e('₦' . number_format($amountNaira, 0, '.', ','));
         $event = self::e($eventName);
@@ -28,6 +27,7 @@ class AsaliTicketPdfHtml
         $when = self::e((string) ($options['eventWhen'] ?? ''));
 
         $tier = CavemenTicketTier::forType($reg['attendanceType'] ?? '', $isDahk);
+        $type = self::e((string) (($tier['label'] ?? '') !== '' ? $tier['label'] : ($reg['attendanceType'] ?? '')));
         $paper = $tier['paper'];
         $ink = $tier['ink'];
         $accent = $tier['accent'];
@@ -59,6 +59,11 @@ class AsaliTicketPdfHtml
             </td>
           </tr>
         </table>';
+
+        $logoUri = self::logoDataUri();
+        $brandBlock = $logoUri === ''
+            ? '<p style="font-size:7pt;letter-spacing:0.14em;text-transform:uppercase;color:' . $ink . ';font-weight:700;margin:0 0 2px;">Cavemen Africa</p>'
+            : '<img src="' . $logoUri . '" alt="Cavemen Africa" width="168" style="display:block;width:168px;height:auto;margin:0 0 4px;" />';
 
         $qrBlock = '';
         if (is_string($qrPng) && $qrPng !== '') {
@@ -120,7 +125,7 @@ class AsaliTicketPdfHtml
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
           <tr>
             <td width="72%" style="vertical-align:top;padding-bottom:14px;">
-              <p style="font-size:7pt;letter-spacing:0.14em;text-transform:uppercase;color:' . $ink . ';font-weight:700;margin:0 0 2px;">Cavemen Africa</p>
+              ' . $brandBlock . '
               <p style="font-size:6.5pt;letter-spacing:0.12em;text-transform:uppercase;color:#6b6358;margin:0;">Studio of Studios · Kano</p>
             </td>
             <td width="28%" align="right" style="vertical-align:top;">
@@ -203,5 +208,97 @@ class AsaliTicketPdfHtml
     private static function e($s)
     {
         return htmlspecialchars((string) $s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /**
+     * Embed the transparent Cavemen mark. Dompdf cannot fetch remote images here.
+     */
+    private static function logoDataUri()
+    {
+        $path = dirname(__DIR__) . '/assets/Logo-no-bg.PNG';
+        if (!is_readable($path)) {
+            return '';
+        }
+        $png = self::trimmedLogoPng($path);
+        if ($png === '') {
+            $raw = file_get_contents($path);
+            $png = is_string($raw) ? $raw : '';
+        }
+        if ($png === '') {
+            return '';
+        }
+
+        return 'data:image/png;base64,' . base64_encode($png);
+    }
+
+    /**
+     * The source file is a large transparent square. Crop to the mark so the ticket header stays tight.
+     */
+    private static function trimmedLogoPng($path)
+    {
+        if (!extension_loaded('gd')) {
+            return '';
+        }
+        $loaded = @imagecreatefrompng($path);
+        if ($loaded === false) {
+            return '';
+        }
+        $srcW = imagesx($loaded);
+        $srcH = imagesy($loaded);
+        $targetW = 640;
+        $targetH = $srcW > 0 ? (int) max(1, round($srcH * ($targetW / $srcW))) : $srcH;
+        $src = imagecreatetruecolor($targetW, $targetH);
+        imagealphablending($src, false);
+        imagesavealpha($src, true);
+        imagefilledrectangle($src, 0, 0, $targetW, $targetH, imagecolorallocatealpha($src, 0, 0, 0, 127));
+        imagealphablending($src, true);
+        imagecopyresampled($src, $loaded, 0, 0, 0, 0, $targetW, $targetH, $srcW, $srcH);
+        imagedestroy($loaded);
+        imagealphablending($src, false);
+        imagesavealpha($src, true);
+        $w = imagesx($src);
+        $h = imagesy($src);
+        $minX = $w;
+        $minY = $h;
+        $maxX = -1;
+        $maxY = -1;
+        for ($y = 0; $y < $h; $y++) {
+            for ($x = 0; $x < $w; $x++) {
+                $alpha = (imagecolorat($src, $x, $y) >> 24) & 0x7F;
+                if ($alpha < 120) {
+                    if ($x < $minX) {
+                        $minX = $x;
+                    }
+                    if ($y < $minY) {
+                        $minY = $y;
+                    }
+                    if ($x > $maxX) {
+                        $maxX = $x;
+                    }
+                    if ($y > $maxY) {
+                        $maxY = $y;
+                    }
+                }
+            }
+        }
+        if ($maxX < $minX || $maxY < $minY) {
+            imagedestroy($src);
+
+            return '';
+        }
+        $cw = $maxX - $minX + 1;
+        $ch = $maxY - $minY + 1;
+        $out = imagecreatetruecolor($cw, $ch);
+        imagealphablending($out, false);
+        imagesavealpha($out, true);
+        imagefilledrectangle($out, 0, 0, $cw, $ch, imagecolorallocatealpha($out, 0, 0, 0, 127));
+        imagecopy($out, $src, 0, 0, $minX, $minY, $cw, $ch);
+        imagedestroy($src);
+        ob_start();
+        imagepng($out);
+        $png = ob_get_clean();
+        imagedestroy($out);
+
+        return is_string($png) ? $png : '';
     }
 }

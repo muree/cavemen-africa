@@ -18,6 +18,9 @@ class CavemenTicketTier
         if (!$isDahk && $key === 'audience') {
             return self::audience();
         }
+        if (!$isDahk && $key === 'asali 2.0') {
+            return self::asaliTwo();
+        }
 
         return self::standard($attendanceType);
     }
@@ -59,6 +62,31 @@ class CavemenTicketTier
             'lines' => [
                 'Doors open 30 minutes before the session; seating is first come, first served.',
                 'Phones on silent once the mic is live. Snaps encouraged.',
+            ],
+            'paper' => '#f4efe4',
+            'ink' => '#1a2744',
+            'accent' => '#5f8d74',
+            'rule' => '#d3ddd4',
+            'onInk' => '#eef4ef',
+            'inkSoft' => '#8fa89a',
+            'emailHeader' => '#1e3d2f',
+            'emailAccent' => '#8fc2a3',
+            'emailBadgeInk' => '#12261c',
+        ];
+    }
+
+    private static function asaliTwo()
+    {
+        return [
+            'key' => 'standard',
+            'label' => 'Guest',
+            'badge' => 'Admit one',
+            'admitWord' => 'Seat',
+            'mark' => '●',
+            'summary' => 'Your seat for Love, Coffee & Poetry, including the showcase and coffee.',
+            'lines' => [
+                'Show this pass at the door. Seating is held in your name.',
+                'The evening includes the poetry showcase and coffee hospitality.',
             ],
             'paper' => '#f4efe4',
             'ink' => '#1a2744',

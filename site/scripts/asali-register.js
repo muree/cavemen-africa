@@ -25,7 +25,10 @@ if (registrationForm && registrationStatus) {
     }
 
     try {
-      const response = await fetch(window.cavemenApiEndpoint("asali-registrations"), {
+      const response = await fetch(
+        window.cavemenApiEndpoint(
+          registrationForm.getAttribute("data-registration-endpoint") || "asali-registrations",
+        ), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -41,12 +44,15 @@ if (registrationForm && registrationStatus) {
         }),
       });
 
+      const raw = await response.text();
       let payload;
       try {
-        payload = await response.json();
+        payload = JSON.parse(raw);
       } catch {
         setStatus(
-          "The registration server returned an unexpected response. If testing locally, run `php -S localhost:8080 router.php` from the site/ folder, or open the site from your real hosting URL.",
+          response.ok
+            ? "Registration could not be completed. Please try again in a moment."
+            : "Registration could not be completed. Please try again in a moment or write to info@cavemen.africa.",
         );
         return;
       }
