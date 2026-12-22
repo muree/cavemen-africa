@@ -172,7 +172,7 @@ function cavemen_asali_two_when()
 
 function cavemen_asali_two_venue()
 {
-    return "Nala's Rooftop by Zazu, 17 Audu Bako Way, JHD Plaza, Kano";
+    return 'No 158 Sultan Road, Nassarawa GRA, Kano, Nigeria';
 }
 
 /**

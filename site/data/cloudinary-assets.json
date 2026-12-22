@@ -1,6 +1,6 @@
 {
     "cloud": "kqhxqms3",
-    "uploadedAt": "2026-12-18T18:50:53+00:00",
+    "uploadedAt": "2026-12-22T21:49:26+00:00",
     "assets": {
         "assets/Logo-no-bg.PNG": {
             "publicId": "cavemen-africa/assets/logo-no-bg",
@@ -114,8 +114,8 @@
         },
         "assets/asali-2-flier.jpg": {
             "publicId": "cavemen-africa/assets/asali-2-flier",
-            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1797619586/cavemen-africa/assets/asali-2-flier.jpg",
-            "bytes": 109170
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1797976166/cavemen-africa/assets/asali-2-flier.jpg",
+            "bytes": 110420
         },
         "assets/asali-2-open-mic.jpg": {
             "publicId": "cavemen-africa/assets/asali-2-open-mic",
