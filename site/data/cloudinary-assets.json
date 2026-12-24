@@ -1,6 +1,6 @@
 {
     "cloud": "kqhxqms3",
-    "uploadedAt": "2026-12-22T21:49:26+00:00",
+    "uploadedAt": "2026-12-24T20:36:05+00:00",
     "assets": {
         "assets/Logo-no-bg.PNG": {
             "publicId": "cavemen-africa/assets/logo-no-bg",
@@ -121,6 +121,61 @@
             "publicId": "cavemen-africa/assets/asali-2-open-mic",
             "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1797619853/cavemen-africa/assets/asali-2-open-mic.jpg",
             "bytes": 179458
+        },
+        "assets/asali-2-performer-hafsat-assabireen.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-hafsat-assabireen",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798127538/cavemen-africa/assets/asali-2-performer-hafsat-assabireen.jpg",
+            "bytes": 123375
+        },
+        "assets/asali-2-performer-abu-arab.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-abu-arab",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798127540/cavemen-africa/assets/asali-2-performer-abu-arab.jpg",
+            "bytes": 113318
+        },
+        "assets/asali-2-performer-alee-lawan.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-alee-lawan",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798127541/cavemen-africa/assets/asali-2-performer-alee-lawan.jpg",
+            "bytes": 119589
+        },
+        "assets/asali-2-performer-sadiya-abdulaziz.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-sadiya-abdulaziz",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798127543/cavemen-africa/assets/asali-2-performer-sadiya-abdulaziz.jpg",
+            "bytes": 115710
+        },
+        "assets/asali-2-performer-naabbah-sisters.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-naabbah-sisters",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798127545/cavemen-africa/assets/asali-2-performer-naabbah-sisters.jpg",
+            "bytes": 127361
+        },
+        "assets/asali-2-performer-jefe-writes.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-jefe-writes",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798127547/cavemen-africa/assets/asali-2-performer-jefe-writes.jpg",
+            "bytes": 111167
+        },
+        "assets/asali-2-performer-khadija.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-khadija",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798127549/cavemen-africa/assets/asali-2-performer-khadija.jpg",
+            "bytes": 115132
+        },
+        "assets/asali-2-performer-meek-africa.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-meek-africa",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798144592/cavemen-africa/assets/asali-2-performer-meek-africa.jpg",
+            "bytes": 117988
+        },
+        "assets/asali-2-performer-nasiba-babale.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-nasiba-babale",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798144594/cavemen-africa/assets/asali-2-performer-nasiba-babale.jpg",
+            "bytes": 115001
+        },
+        "assets/asali-2-performer-mariya-sidi.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-mariya-sidi",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798144595/cavemen-africa/assets/asali-2-performer-mariya-sidi.jpg",
+            "bytes": 112385
+        },
+        "assets/asali-2-performer-qalbsaleem.jpg": {
+            "publicId": "cavemen-africa/assets/asali-2-performer-qalbsaleem",
+            "secureUrl": "https://res.cloudinary.com/kqhxqms3/image/upload/v1798144597/cavemen-africa/assets/asali-2-performer-qalbsaleem.jpg",
+            "bytes": 116879
         }
     }
 }
