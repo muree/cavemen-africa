@@ -56,7 +56,7 @@ class AsaliEmailPhp
         $shareCid = (string) ($details['shareCid'] ?? 'cavemen-share-card');
         $shareBlock = '';
         if (!empty($details['hasShare'])) {
-            $caption = self::escapeHtml(self::shareCaption($eventName, (string) ($details['when'] ?? '')));
+            $caption = self::escapeHtml(self::shareCaption($eventName, (string) ($details['when'] ?? ''), (string) ($details['venue'] ?? '')));
             $shareBlock = "<tr>
             <td style=\"padding:8px 22px 20px 22px;background:#1a1815;\">
               <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" role=\"presentation\" style=\"border-collapse:separate;border-radius:14px;overflow:hidden;border:1px solid #3a332c;background:#221f1b;\">
@@ -222,11 +222,12 @@ class AsaliEmailPhp
 </html>";
     }
 
-    public static function shareCaption($eventName, $when)
+    public static function shareCaption($eventName, $when, $venue = '')
     {
         $dayPart = $when !== '' ? ' — ' . $when : '';
+        $venuePart = trim((string) $venue) !== '' ? ' · ' . trim((string) $venue) : '';
 
-        return $eventName . $dayPart . '. Come sit with us. @cavemenafrica #AsaliPoetrySessions #CavemenAfrica #Kano';
+        return $eventName . $dayPart . $venuePart . '. Come sit with us. @cavemenafrica #AsaliPoetrySessions #CavemenAfrica #Kano';
     }
 
     public static function buildTicketEmailText($recipientName, $ticketCode, $attendanceType, $amountNaira, $eventName, array $details = [])
@@ -266,7 +267,7 @@ class AsaliEmailPhp
             $lines = array_merge($lines, [
                 '',
                 'Share card attached — post it and tag @cavemenafrica.',
-                'Caption idea: ' . self::shareCaption($eventName, $when),
+                'Caption idea: ' . self::shareCaption($eventName, $when, (string) ($details['venue'] ?? '')),
             ]);
         }
         $lines = array_merge($lines, [
@@ -340,7 +341,7 @@ class AsaliEmailPhp
             'AMOUNT' => $amountLabel,
             'TX_REF' => (string) ($details['txRef'] ?? $ticketCode),
             'DOOR_CODE' => (string) $ticketCode,
-            'SHARE_CAPTION' => self::shareCaption($eventName, $when),
+            'SHARE_CAPTION' => self::shareCaption($eventName, $when, (string) ($details['venue'] ?? '')),
         ];
     }
 

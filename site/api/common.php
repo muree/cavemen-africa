@@ -172,7 +172,7 @@ function cavemen_asali_two_when()
 
 function cavemen_asali_two_venue()
 {
-    return 'No 158 Sultan Road, Nassarawa GRA, Kano, Nigeria';
+    return 'Novo Bistro, No 158 Sultan Road, Nassarawa GRA, Kano';
 }
 
 /**
@@ -1791,6 +1791,10 @@ function cavemen_send_ticket_email_php($registration, $eventOverride = null, $tx
  */
 function cavemen_build_share_cards(array $registration, array $pass, $event, $isDahk)
 {
+    $isAsaliTwo = !$isDahk && (
+        cavemen_is_asali_two((string) ($pass['txRef'] ?? ''), $registration)
+        || $event === cavemen_asali_two_event_name()
+    );
     $ctx = [
         'name' => $pass['fullName'],
         'attendanceType' => $registration['attendanceType'] ?? '',
@@ -1798,9 +1802,10 @@ function cavemen_build_share_cards(array $registration, array $pass, $event, $is
         'eventName' => $event,
         'seriesLabel' => $isDahk
             ? 'DAHK · The Experience'
-            : ($event === cavemen_asali_two_event_name() ? 'Asali 2.0' : 'Asali · Poetry Sessions'),
+            : ($isAsaliTwo ? 'Asali 2.0' : 'Asali · Poetry Sessions'),
         'when' => $pass['when'],
-        'venue' => cavemen_share_venue_line($pass['venue']),
+        'venue' => $isAsaliTwo ? (string) $pass['venue'] : cavemen_share_venue_line($pass['venue']),
+        'backgroundPath' => $isAsaliTwo ? cavemen_site_root() . '/assets/asali-2-flier.jpg' : '',
     ];
 
     $cards = [];
