@@ -1722,7 +1722,8 @@ function cavemen_send_ticket_email_php($registration, $eventOverride = null, $tx
         'isDahk' => $isDahk,
     ];
 
-    $shareCards = cavemen_build_share_cards($registration, $pass, $event, $isDahk);
+    $isAsaliTwo = !$isDahk && cavemen_is_asali_two($txForPdf, $registration);
+    $shareCards = $isAsaliTwo ? [] : cavemen_build_share_cards($registration, $pass, $event, $isDahk);
     $details['shareCid'] = 'cavemen-share-card';
     $details['hasShare'] = $shareCards !== [];
     $html = AsaliEmailPhp::buildTicketEmailHtml(
@@ -1756,7 +1757,8 @@ function cavemen_send_ticket_email_php($registration, $eventOverride = null, $tx
         ? ['content' => $qrPng, 'filename' => 'gate-pass.png', 'cid' => 'cavemen-gate-qr']
         : null;
 
-    $template = [
+    // The hosted ticket template always shows the share card. Asali 2.0 sends the PDF only.
+    $template = $isAsaliTwo ? null : [
         'id' => AsaliEmailPhp::ticketTemplateAlias(),
         'variables' => AsaliEmailPhp::ticketTemplateValues(
             $pass['fullName'],
@@ -1805,7 +1807,7 @@ function cavemen_build_share_cards(array $registration, array $pass, $event, $is
             : ($isAsaliTwo ? 'Asali 2.0' : 'Asali · Poetry Sessions'),
         'when' => $pass['when'],
         'venue' => $isAsaliTwo ? (string) $pass['venue'] : cavemen_share_venue_line($pass['venue']),
-        'backgroundPath' => $isAsaliTwo ? cavemen_site_root() . '/assets/asali-2-flier.jpg' : '',
+        'backgroundPath' => $isAsaliTwo ? cavemen_site_root() . '/assets/asali-2-pattern.png' : '',
     ];
 
     $cards = [];

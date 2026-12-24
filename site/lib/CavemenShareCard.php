@@ -50,12 +50,12 @@ class CavemenShareCard
         $accent = $tier['accent'];
         $muted = '#6b6358';
         $backgroundPath = trim((string) ($ctx['backgroundPath'] ?? ''));
-        $useFlier = $backgroundPath !== '' && is_readable($backgroundPath);
+        $usePattern = $backgroundPath !== '' && is_readable($backgroundPath);
 
         $im = imagecreatetruecolor($w, $h);
         imagealphablending($im, true);
-        if ($useFlier) {
-            self::drawFlierBackground($im, $w, $h, $backgroundPath, $size);
+        if ($usePattern) {
+            self::drawPatternBackground($im, $w, $h, $backgroundPath);
             $fonts = ['serif' => $serif, 'sans' => $sans, 'sansBold' => $sansBold];
             self::drawFlierDetails($im, $w, $h, $ctx, $tier, $fonts, $scale, $size);
             ob_start();
@@ -350,10 +350,9 @@ class CavemenShareCard
     }
 
     /**
-     * Cover the card with the event flier. Story cards keep the square poster intact
-     * and fill the extra height with the poster’s own paper colour.
+     * Tile the Asali 2.0 love, coffee and poetry pattern across the card.
      */
-    private static function drawFlierBackground($im, $w, $h, $path, $size)
+    private static function drawPatternBackground($im, $w, $h, $path)
     {
         $src = @imagecreatefromstring((string) file_get_contents($path));
         if ($src === false) {
@@ -363,28 +362,20 @@ class CavemenShareCard
         }
         $sw = imagesx($src);
         $sh = imagesy($src);
-        $paper = self::sampleColor($im, $src, 8, 8);
-        imagefilledrectangle($im, 0, 0, $w, $h, $paper);
-
-        if ($size === 'story') {
-            $tw = $w;
-            $th = (int) round($sh * ($w / $sw));
-            $dx = 0;
-            $dy = (int) round(28);
-        } else {
-            $ratio = max($w / $sw, $h / $sh);
-            $tw = (int) ceil($sw * $ratio);
-            $th = (int) ceil($sh * $ratio);
-            $dx = (int) round(($w - $tw) / 2);
-            // Lift the poster so the title sits above the guest panel.
-            $dy = (int) round(($h - $th) / 2) - (int) round($h * 0.08);
-        }
-        imagecopyresampled($im, $src, $dx, $dy, 0, 0, $tw, $th, $sw, $sh);
+        imagefilledrectangle($im, 0, 0, $w, $h, self::sampleColor($im, $src, 8, 8));
+        // Scale the tile to the longer side so the motif stays large and does not grid.
+        $tile = max($w, $h);
+        $scaled = imagecreatetruecolor($tile, $tile);
+        imagecopyresampled($scaled, $src, 0, 0, 0, 0, $tile, $tile, $sw, $sh);
         imagedestroy($src);
+        $dx = (int) round(($w - $tile) / 2);
+        $dy = (int) round(($h - $tile) / 2);
+        imagecopy($im, $scaled, $dx, $dy, 0, 0, $tile, $tile);
+        imagedestroy($scaled);
     }
 
     /**
-     * Guest line, date and venue sit on a cream panel so they stay readable over the flier.
+     * Guest line, date and venue sit directly on the Asali 2.0 pattern.
      *
      * @param array<string,mixed> $ctx
      * @param array<string,mixed> $tier
@@ -395,16 +386,14 @@ class CavemenShareCard
         $ink = '#3d2a24';
         $muted = '#6a4a3c';
         $accent = '#8a4634';
-        $paper = '#f7f3f0';
         $cx = (int) ($w / 2);
         $pad = (int) round(72 * $scale);
         $maxW = $w - ($pad * 2);
         $footerH = (int) round(($size === 'story' ? 118 : 96) * $scale);
-        $panelPad = (int) round(36 * $scale);
-        $panelX1 = (int) round(48 * $scale);
-        $panelX2 = $w - $panelX1;
 
         $stack = [];
+        $stack[] = self::textBlock($im, 'ASALI 2.0  ·  LOVE, COFFEE AND POETRY', $fonts['sansBold'], 18 * $scale, $accent, $cx, $maxW, 2 * $scale);
+        $stack[] = [(int) round(28 * $scale), null];
         $stack[] = self::textBlock($im, 'I’LL BE THERE', $fonts['serif'], ($size === 'story' ? 60 : 50) * $scale, $ink, $cx, $maxW, 0, 1.08);
         $name = trim((string) ($ctx['name'] ?? ''));
         if ($name !== '') {
@@ -426,25 +415,9 @@ class CavemenShareCard
         foreach ($stack as $item) {
             $total += $item[0];
         }
-        $panelH = $total + ($panelPad * 2);
-        $panelBottom = $size === 'story'
-            ? $h - $footerH - (int) round(18 * $scale)
-            : $h - $footerH - (int) round(10 * $scale);
-        $panelTop = $panelBottom - $panelH;
-        if ($size === 'story') {
-            $storyTop = (int) round(28 + $w + 24);
-            if ($panelTop < $storyTop) {
-                $panelTop = $storyTop;
-                $panelBottom = $panelTop + $panelH;
-            }
-        }
-
-        if ($size === 'square') {
-            imagefilledrectangle($im, 0, $panelTop, $w, $h - $footerH, self::color($im, $paper));
-        }
-        self::roundedRect($im, $panelX1, $panelTop, $panelX2, $panelBottom, (int) round(28 * $scale), self::color($im, $paper, 6));
-
-        $y = $panelTop + $panelPad;
+        $top = (int) round(($size === 'story' ? 160 : 90) * $scale);
+        $available = $h - $footerH - $top - (int) round(24 * $scale);
+        $y = $top + (int) max(0, ($available - $total) / 2);
         foreach ($stack as [$height, $draw]) {
             if ($draw !== null) {
                 $draw($y);
@@ -452,7 +425,6 @@ class CavemenShareCard
             $y += $height;
         }
 
-        imagefilledrectangle($im, 0, $h - $footerH, $w, $h, self::color($im, '#3d2a24'));
         $footerText = 'CAVEMEN.AFRICA   ·   @CAVEMENAFRICA';
         $fSize = 22 * $scale;
         $fWidth = self::textWidth($fonts['sansBold'], $fSize, $footerText, 5 * $scale);
@@ -463,7 +435,7 @@ class CavemenShareCard
             $cx - (int) ($fWidth / 2),
             $h - (int) ($footerH / 2) + (int) round(8 * $scale),
             $footerText,
-            self::color($im, $paper),
+            self::color($im, $ink),
             5 * $scale
         );
     }

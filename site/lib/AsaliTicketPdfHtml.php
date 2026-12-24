@@ -60,6 +60,13 @@ class AsaliTicketPdfHtml
           </tr>
         </table>';
 
+        $isAsaliTwo = strtolower(trim((string) ($reg['attendanceType'] ?? ''))) === 'asali 2.0';
+        $patternUri = $isAsaliTwo ? self::asaliTwoPatternDataUri() : '';
+        $paperFill = $patternUri === ''
+            ? $paper
+            : $paper . ' url(\'' . $patternUri . '\') repeat';
+        $paperSize = $patternUri === '' ? '' : 'background-size:720px 720px;';
+
         $logoUri = self::logoDataUri();
         $brandBlock = $logoUri === ''
             ? '<p style="font-size:7pt;letter-spacing:0.14em;text-transform:uppercase;color:' . $ink . ';font-weight:700;margin:0 0 2px;">Cavemen Africa</p>'
@@ -117,11 +124,11 @@ class AsaliTicketPdfHtml
   </style>
 </head>
 <body>
-  <table class="ticket-wrap" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:collapse;background:' . $paper . ';">
+  <table class="ticket-wrap" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:collapse;background:' . $paperFill . ';' . $paperSize . '">
     <tr>
       <td width="8" style="width:8px;background:' . $accent . ';">&nbsp;</td>
 
-      <td width="69%" style="background:' . $paper . ';padding:22px 24px 20px;vertical-align:top;border-right:none;">
+      <td width="69%" style="background:' . $paperFill . ';' . $paperSize . 'padding:22px 24px 20px;vertical-align:top;border-right:none;">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
           <tr>
             <td width="72%" style="vertical-align:top;padding-bottom:14px;">
@@ -208,6 +215,23 @@ class AsaliTicketPdfHtml
     private static function e($s)
     {
         return htmlspecialchars((string) $s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /**
+     * Asali 2.0 tickets use the love, coffee and poetry pattern as paper.
+     */
+    private static function asaliTwoPatternDataUri()
+    {
+        $path = dirname(__DIR__) . '/assets/asali-2-pattern.png';
+        if (!is_readable($path)) {
+            return '';
+        }
+        $png = file_get_contents($path);
+        if (!is_string($png) || $png === '') {
+            return '';
+        }
+
+        return 'data:image/png;base64,' . base64_encode($png);
     }
 
     /**
