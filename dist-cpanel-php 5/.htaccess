@@ -1,0 +1,28 @@
+# Apache on cPanel: map /api/... to PHP scripts (place this file in the document root, e.g. public_html
+# that contains the `site` folder, or in `site` if the docroot is the site directory).
+# If the site lives in a subfolder, set `RewriteBase /subfolder/`.
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # RewriteBase /
+
+  # Old path → canonical /asali/ (permanent)
+  RewriteRule ^asali-open-mic/?$ /asali/ [R=301,L]
+  RewriteRule ^asali-open-mic/(.+)$ /asali/$1 [R=301,L]
+
+  # Pretty API URLs
+  RewriteRule ^api/health$ api/health.php [L,QSA]
+  RewriteRule ^api/products$ api/products.php [L,QSA]
+  RewriteRule ^api/asali-registrations$ api/asali-registrations.php [L,QSA]
+  RewriteRule ^api/asali-payment-status$ api/asali-payment-status.php [L,QSA]
+  RewriteRule ^api/asali-ticket\.pdf$ api/asali-ticket-pdf.php [L,QSA]
+  RewriteRule ^api/dahk-registrations$ api/dahk-registrations.php [L,QSA]
+  RewriteRule ^api/dahk-payment-status$ api/dahk-payment-status.php [L,QSA]
+  RewriteRule ^api/dahk-ticket\.pdf$ api/dahk-ticket-pdf.php [L,QSA]
+  RewriteRule ^api/tatsuniya-registrations$ api/tatsuniya-registrations.php [L,QSA]
+  RewriteRule ^api/tatsuniya-payment-status$ api/tatsuniya-payment-status.php [L,QSA]
+  RewriteRule ^api/kanti-orders$ api/kanti-orders.php [L,QSA]
+  RewriteRule ^api/kanti-payment-status$ api/kanti-payment-status.php [L,QSA]
+  RewriteRule ^api/hosted-pay$ api/hosted-pay.php [L,QSA]
+  RewriteRule ^api/webhooks/flutterwave$ api/webhooks/flutterwave.php [L,QSA]
+</IfModule>

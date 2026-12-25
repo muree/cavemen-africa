@@ -42,6 +42,7 @@
     slides.forEach((slide, slideIndex) => {
       const isActive = slideIndex === index;
       slide.classList.toggle("is-active", isActive);
+      slide.hidden = !isActive;
       slide.setAttribute("aria-hidden", isActive ? "false" : "true");
     });
 
